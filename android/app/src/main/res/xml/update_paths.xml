@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App 更新：只分享下載 APK 的 updates/ 目錄（lib/services/app_update.dart）
+     外部檔案目錄 files/updates/：系統 DownloadManager 下載的位置（v2.0.12）；快取 cache/updates/：備用的 App 內下載 -->
+<paths>
+    <external-files-path name="updates_dm" path="updates/" />
+    <cache-path name="updates" path="updates/" />
+    <!-- 錄影 / 截圖查詢（v2.0.16）：Android 9 以下存檔在 App 專屬目錄，開啟時用這裡分享給相簿 / 影片 App -->
+    <external-files-path name="captures_movies" path="Movies/opview/" />
+    <external-files-path name="captures_pictures" path="Pictures/opview/" />
+</paths>

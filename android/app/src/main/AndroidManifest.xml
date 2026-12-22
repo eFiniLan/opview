@@ -2,20 +2,36 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- network permissions for WebRTC + mDNS -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- App 更新：下載新版 APK 後開啟系統安裝畫面（使用者確認才安裝） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
 
-    <!-- remove permissions leaked by flutter_webrtc (we don't need camera/mic/location) -->
+    <!-- 背景執行（保留起步語音）：前景服務 + 不休眠 + 通知 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <!-- 背景執行時「尋找愛車」用手機定位記錄停車位置（v2.0.14，見 OpviewKeepAliveService.kt） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 懸浮窗（狙擊鏡，2026-12-10）：離開 opview 時顯示在其他 App 上層，使用者在系統設定開啟（OpviewFloatWindow.kt） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+
+    <!-- remove permissions leaked by flutter_webrtc (we do not need camera) -->
     <uses-permission android:name="android.permission.CAMERA" tools:node="remove"/>
-    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
+    <!-- Gemini 語音助理（2026-11-24）：Android 語音辨識需要麥克風。第一次按語音按鈕時才詢問；
+         只在按下按鈕後收音一句，不會一直開著。WebRTC 仍然只接收 comma 畫面，不送出手機聲音 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove"/>
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove"/>
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" tools:node="remove"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove"/>
 
     <application
+        android:allowBackup="false"
         android:label="opview"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
@@ -23,11 +39,13 @@
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
+            android:supportsPictureInPicture="true"
+            android:resizeableActivity="true"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="fullUser"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
@@ -40,11 +58,35 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- App 更新：把 cache/updates/ 的 APK 分享給系統安裝程式（lib/services/app_update.dart） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+        <!-- 背景執行（保留所有語音 / 提示音）：離開 App 時保持連線，見 OpviewKeepAliveService.kt -->
+        <service
+            android:name=".OpviewKeepAliveService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice|location" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
     <queries>
+        <!-- 起步提醒語音：Android 11+ 必須宣告，才看得到文字轉語音引擎（否則 TextToSpeech 初始化失敗、沒有聲音） -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <package android:name="com.google.android.tts" />
+        <!-- Gemini 語音助理：Android 11+ 必須宣告，才找得到語音辨識服務（否則 isRecognitionAvailable = false） -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

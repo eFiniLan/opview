@@ -5,6 +5,15 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # pubspec.lock needs Flutter >= 3.38.4; pinned so a new stable does not break Gradle / AGP
+  FLUTTER_VERSION: 3.38.x
 
 jobs:
   test:
@@ -15,17 +24,24 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - run: flutter pub get
 
       - run: flutter analyze --no-fatal-infos
 
-      - run: flutter test --exclude-tags golden
+      - run: flutter test --exclude-tags golden --reporter expanded
 
   build-android:
     needs: test
     runs-on: ubuntu-latest
+    env:
+      # optional: with these secrets every build is signed with the same key, so it installs over the previous one
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
 
@@ -33,20 +49,47 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
 
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+
+      - name: Set up release signing (only with secrets)
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        run: bash scripts/ci_signing.sh
 
       - run: flutter pub get
 
-      - run: flutter build apk --release
+      # Maven Central sometimes rate-limits (HTTP 429): retry up to 3 times
+      - name: flutter build apk --release
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --target-platform android-arm,android-arm64 && exit 0
+            [ "$i" = 3 ] || { echo "::warning::build failed, retrying in $((i * 60)) s (attempt $i)"; sleep $((i * 60)); }
+          done
+          exit 1
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/opview-${GITHUB_SHA::7}.apk"
+          {
+            echo "### APK"
+            echo "- Ref: \`${GITHUB_REF_NAME}\`, commit: \`${GITHUB_SHA::7}\`"
+            if [ -f android/key.properties ]; then echo "- Signing: release key"
+            else echo "- Signing: temporary debug key (uninstall the old version first)"; fi
+            echo "- Size: $(du -h dist/*.apk | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: opview-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: opview-apk-${{ github.run_number }}
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
   build-ios:
     needs: test
@@ -57,6 +100,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - run: flutter pub get

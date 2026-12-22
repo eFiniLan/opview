@@ -4,27 +4,38 @@
 
 # opview
 
-**English** | [繁體中文](README_zh-TW.md)
+[繁體中文](README_zh-TW.md) | **English**
 
-A clone of [openpilot](https://github.com/commaai/openpilot)'s stock onroad UI, built in Flutter for iOS and Android.
-No 3D library needed. All projection is pure 3x3 matrix math in Dart.
+opview shows [openpilot](https://github.com/commaai/openpilot)'s driving view live on your phone: road video, predicted path, lane lines, lead car and alerts, plus a dashboard, driving alerts and a voice assistant. It runs on Android, in English and Traditional Chinese.
 
-<p align="center">
-  <a href="https://youtube.com/shorts/r0O_RzXd_0k">
-    <img src="https://img.youtube.com/vi/r0O_RzXd_0k/maxresdefault.jpg" width="600" alt="opview demo">
-  </a>
-</p>
+> The display and alerts are for reference only. The driver is always responsible. opview is not an official comma.ai product.
 
-## Usage
+## Features
 
-1. Connect your phone to the **same WiFi network** as your comma device
-2. Install and open opview
-3. Once the device is onroad, you'll see the live road camera with the full openpilot HUD overlay
+- **Driving view:** dashboard, stock openpilot, or dashboard with an info box, in portrait and landscape.
+- **Landscape HUD:** Jimmy, Style 1, Style 2 and Style 3.
+- **3D road view:** detects nearby vehicles on the phone and draws them on a three-lane 3D road (Android).
+- **Driving alerts:** lead car moving, green light, stop timer, close-range warning and cruise disengaged, with Google voice or a tone.
+- **AI voice assistant:** take screenshots, record, ask for speed, weather or the current road, or find nearby places in Google Maps. Gemini answers other questions with your own free API key.
+- **Outside the app:** keeps the connection and alert sounds in the background, with an optional floating window.
+- **More:** find my car, car model selection, color themes and in-app updates.
 
-**Requirements:**
-- [openpilot](https://github.com/commaai/openpilot) with webrtcd enabled (see below), or [dragonpilot](https://github.com/dragonpilot-community/dragonpilot) 0.10.3+
-- Phone and comma device on the same local network
-- The comma device's `webrtcd` service must be reachable on port 5001 (default on stock openpilot)
+## Language
+
+opview follows the phone's system language: Traditional Chinese on Chinese systems, English on all others. To choose one yourself, tap the globe on the home screen, or go to Display settings → Language & tools → Display language.
+
+## Install
+
+1. Download the APK from [Releases](https://github.com/eFiniLan/opview/releases) (Android 5.0 or later).
+2. Put the phone and the comma on the same Wi-Fi, or connect the comma to the phone's hotspot.
+3. Turn on opview on the comma: `OpviewEnabled` on sunnypilot-based branches, `dp_dev_opview` on dragonpilot-based ones.
+4. Open opview and tap "Enter opview" once it finds the comma.
+
+To add opview support to another openpilot branch, see the [porting guide](OPVIEW_PORTING_zh-TW.md) (in Chinese) and the reference code in `docs/comma_reference/`.
+
+## Requirements on the comma
+
+The comma's `webrtcd` must be reachable from the local network on port 5001. Car model selection also uses port 5088.
 
 **Enabling webrtcd on stock openpilot:**
 
@@ -48,98 +59,36 @@ except OSError:
     pass
 ```
 
-## Architecture
-
-```
-├── assets/
-│   └── logo.png                           # Source icon (generates all app icons)
-├── scripts/
-│   ├── build.sh                           # Build script (Android/iOS)
-│   ├── release.sh                         # Bump version, tag, push (CI publishes)
-│   └── generate_icons.py                  # Icon generator from logo.png
-├── lib/
-│   ├── main.dart                          # Entry point, landscape lock, immersive
-│   ├── app.dart                           # MaterialApp shell, lifecycle (pause/resume)
-│   ├── common/
-│   │   └── transformations.dart           # DEVICE_CAMERAS, rotFromEuler, matmul3x3
-│   ├── selfdrive/ui/
-│   │   ├── ui_state.dart                  # UIState ChangeNotifier, data-driven refresh
-│   │   └── onroad/
-│   │       ├── augmented_road_view.dart   # Main screen, layer stack, border, calibration
-│   │       ├── model_renderer.dart        # Path, lanes, road edges, lead indicators
-│   │       ├── hud_renderer.dart          # Speed display, MAX cruise box, header gradient
-│   │       └── alert_renderer.dart        # Severity-colored alert banners
-│   ├── system/webrtc/
-│   │   ├── webrtc_client.dart             # PeerConnection, H264 SDP preference
-│   │   └── webrtcd_api.dart               # POST /stream SDP exchange
-│   ├── services/
-│   │   ├── discovery.dart                 # Abstract discovery interface
-│   │   ├── transport.dart                 # Abstract transport interface
-│   │   ├── adapter.dart                   # Abstract telemetry adapter interface
-│   │   ├── connection_manager.dart        # Discovery → Transport → Adapter → UIState
-│   │   ├── wake_lock_service.dart         # Screen wake lock toggle (platform channel)
-│   │   └── impl/
-│   │       ├── mdns_discovery.dart        # mDNS/NSD auto-discovery (Bonjour)
-│   │       ├── webrtc_transport.dart      # WebRTC video + data channel
-│   │       └── cereal_adapter.dart        # }{ split, NaN sanitize, JSON decode
-│   └── data/
-│       └── models.dart                    # StreamRequest
-└── test/
-    ├── transformations_test.dart          # Matrix math, camera configs
-    ├── telemetry_parser_test.dart         # (stub)
-    ├── ui_state_test.dart                 # All apply methods, derived values
-    ├── sdp_test.dart                      # H264 SDP rewriting
-    └── models_test.dart                   # Data model serialization
-```
-
 ## Build
 
-Requires Flutter 3.x.
+Requires Flutter 3.38.x.
 
 ```bash
-# Quick build
-scripts/build.sh           # Android (default)
-scripts/build.sh ios       # iOS (requires macOS + Xcode)
-
-# Or manually
+flutter pub get
+flutter analyze --no-fatal-infos
+flutter test --exclude-tags golden
 flutter build apk --release
-flutter build ios --release
 ```
 
-## Release
+### Release signing
+
+Set these repository secrets so that new versions install over the old one and in-app updates work. Without them every build uses a different temporary key.
+
+| Secret | Content |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | keystore file, base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
+| `ANDROID_KEY_ALIAS` | key alias |
+| `ANDROID_KEY_PASSWORD` | key password; optional if it equals the keystore password |
+
+### Release
 
 ```bash
-scripts/release.sh              # bump patch (0.1.0 → 0.1.1)
-scripts/release.sh minor        # bump minor (0.1.0 → 0.2.0)
-scripts/release.sh major        # bump major (0.1.0 → 1.0.0)
-scripts/release.sh 0.3.0        # set explicit version
+scripts/release.sh          # bump patch; also: minor, major or X.Y.Z
 ```
 
-This bumps `pubspec.yaml`, commits, tags, and pushes. GitHub Actions CI then builds the APK and creates a GitHub Release automatically.
-
-## Platform Notes
-
-- **Android phones/tablets** — works out of the box
-- **Android headunits** — works, `minSdk 21` covers most aftermarket units
-- **iOS** — not yet test built, Bonjour entitlements pre-configured in Info.plist
-- **Android Auto / Apple CarPlay** — not supported. Both platforms restrict apps to navigation, media, messaging, or EV charging categories and enforce template-based UIs with no custom rendering surfaces
-
-## Branches
-
-| Branch | Description |
-|--------|-------------|
-| `main` | Stable release |
-| `perf-optimizations` | Experimental performance improvements |
-
-## Ported From
-
-| Source | What |
-|--------|------|
-| `openpilot/selfdrive/ui/` | UIState, augmented_road_view, model_renderer, hud_renderer, alert_renderer |
-| `openpilot/common/transformations/` | Camera intrinsics, rotFromEuler, view_frame_from_device_frame |
-| `openpilot/system/webrtc/webrtcd.py` | POST /stream API, data channel format |
-| `dashy` | Video-scale-aware calibration, H264 SDP rewriting, NaN handling, }{ splitting, NSD discovery |
+This updates the version, tags and pushes. GitHub Actions then builds the APK and creates the release.
 
 ## License
 
-See [LICENSE](LICENSE).
+Copyright (c) 2026, Rick Lan ([eFiniLan/opview](https://github.com/eFiniLan/opview)). **Non-commercial use only**; keep the copyright notice when you modify or share it. See [LICENSE](LICENSE), [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) and `assets/licenses/`.

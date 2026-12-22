@@ -4,6 +4,14 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// 選用的固定簽章：android/key.properties 存在時使用（CI 由 scripts/ci_signing.sh 從 GitHub secrets 產生），
+// 否則沿用 debug 金鑰。固定金鑰簽的 APK 才能直接覆蓋安裝舊版。
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
 android {
     namespace = "org.dragonpilot.opview"
     // match dashy: explicit SDK versions for old headunit compat
@@ -24,7 +32,8 @@ android {
         minSdk = 21          // Android 5.0 — pinned, do NOT use flutter.minSdkVersion (floats to 24+)
         targetSdk = 34
         versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        // 結尾 .0 省略：2.0.0 → 2.0（與 Release 標籤 v2.0 一致）；2.0.1 照原樣
+        versionName = flutter.versionName.replaceFirst(/^(\d+\.\d+)\.0$/, '$1')
     }
 
     // include 32-bit ARM for old headunits
@@ -37,13 +46,52 @@ android {
         }
     }
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            release {
+                storeFile = file(keystoreProperties["storeFile"])
+                storePassword = keystoreProperties["storePassword"]
+                keyAlias = keystoreProperties["keyAlias"]
+                keyPassword = keystoreProperties["keyPassword"]
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug
+            // 車種辨識：LiteRT 走 JNI，保留 org.tensorflow.lite 類別（R8 縮減時不能改名 / 移除）
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+
+    // x86 / x86_64 只有模擬器和 Intel 裝置用得到，通用 APK 不放（省約 45 MB）。
+    // 不用 abiFilters：和上面的 splits 不能同時設定
+    packaging {
+        jniLibs {
+            excludes += ["lib/x86/**", "lib/x86_64/**"]
+        }
+    }
+
+    // 車種辨識模型要用 openFd + mmap 讀取，APK 內不可壓縮
+    androidResources {
+        noCompress "tflite", "f32"
     }
 }
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // App 更新：FileProvider（把下載的 APK 交給系統安裝程式）
+    implementation "androidx.core:core:1.13.1"
+    // 吉米 HUD 車種辨識（EfficientDet-Lite0）：LiteRT 1.x = TensorFlow Lite 改名，Interpreter API、
+    // 套件名 org.tensorflow.lite 不變；1.4.x 最低 Android 5.0（minSdk 21）。
+    // 不用 2.x：2.x 的 Interpreter API 只剩 CPU（GPU 要改用 CompiledModel API），且需要 minSdk 23
+    // litert-gpu / litert-gpu-api：GPU delegate（設定「辨識硬體」= 自動 / GPU）
+    // NPU（v2.0.11）：用 litert 內建的 NNAPI delegate（org.tensorflow.lite.nnapi），不用另外加套件
+    implementation "com.google.ai.edge.litert:litert:1.4.0"
+    implementation "com.google.ai.edge.litert:litert-gpu:1.4.0"
+    implementation "com.google.ai.edge.litert:litert-gpu-api:1.4.0"
 }

@@ -25,3 +25,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+------------------------------------------------------------------------
+
+sunnypilot-carrot-cockpit-tw v0.6.5 (distributed under the same MIT License,
+Copyright (c) 2018 comma.ai, reproduced above):
+  - traffic signal lamp / arrow reader (signal_lamps.js, signal_glyph.js)
+    ported to android/app/src/main/kotlin/org/dragonpilot/opview/SignalReader.kt
+  - tracker ideas (object_tracker.js)
+
+
+----
+scripts/cereal/*.capnp（重播測試檔匯出工具讀 openpilot 紀錄用）：openpilot cereal、opendbc car.capnp
+Copyright (c) 2018, Comma.ai, Inc.  MIT License（全文同上方 openpilot 段落）

@@ -10,8 +10,7 @@ import 'package:opview/selfdrive/ui/ui_state.dart';
 // -- constants (hud_renderer.py) --
 
 const _headerHeight = 300.0;
-const _setSpeedWidthMetric = 200.0;
-const _setSpeedWidthImperial = 172.0;
+const _setSpeedWidth = 200.0; // 公制寬（原版英制 172，位置以 172 為基準置中）
 const _setSpeedHeight = 204.0;
 const _fontCurrentSpeed = 176.0;
 const _fontSpeedUnit = 66.0;
@@ -70,8 +69,8 @@ class HudRenderer extends StatelessWidget {
 
   /// MAX speed box: rounded rect with border, "MAX" + speed value
   Widget _setSpeedBox() {
-    final setSpeedWidth = uiState.isMetric ? _setSpeedWidthMetric : _setSpeedWidthImperial;
-    final xOffset = 60.0 * scale + (_setSpeedWidthImperial - setSpeedWidth) / 2 * scale;
+    const setSpeedWidth = _setSpeedWidth;
+    final xOffset = 60.0 * scale + (172.0 - setSpeedWidth) / 2 * scale;
 
     // colors depend on engagement status
     Color maxColor = HudColors.grey;
@@ -126,7 +125,7 @@ class HudRenderer extends StatelessWidget {
   /// current speed: big bold number, centered
   Widget _currentSpeed() {
     final speedText = '${uiState.displaySpeed.round()}';
-    final unitText = uiState.isMetric ? 'km/h' : 'mph';
+    const unitText = 'km/h';
 
     return Positioned(
       top: 0,

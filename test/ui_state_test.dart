@@ -91,6 +91,27 @@ void main() {
     test('sets experimentalMode', () {
       state.applySelfdriveState({'experimentalMode': true});
       expect(state.experimentalMode, true);
+      expect(state.selfdriveHasExperimentalField, true);
+    });
+
+    test('e2eBadge follows comma experimentalMode', () {
+      expect(state.e2eBadge, false);
+      state.applySelfdriveState({'experimentalMode': true});
+      expect(state.e2eBadge, true);
+      state.applySelfdriveState({'experimentalMode': false});
+      expect(state.e2eBadge, false);
+      state.applySelfdriveState({});
+      expect(state.e2eBadge, false, reason: '新版 upstream 沒有這個欄位');
+    });
+
+    // 2026-12-05：新版 upstream 的 selfdriveState 沒有 experimentalMode（路線顏色改依 commaLongControl）
+    test('detects selfdriveState without experimentalMode (new upstream)', () {
+      expect(state.selfdriveHasExperimentalField, isNull);
+      state.applySelfdriveState({'enabled': true});
+      expect(state.selfdriveHasExperimentalField, false);
+      expect(state.experimentalMode, false);
+      state.applySelfdriveState({'experimentalMode': false});
+      expect(state.selfdriveHasExperimentalField, true);
     });
   });
 
@@ -318,27 +339,18 @@ void main() {
   // -- derived values --
 
   group('displaySpeed', () {
-    test('metric: vEgo * 3.6', () {
-      state.isMetric = true;
+    test('km/h: vEgo * 3.6', () {
       state.applyCarState({'vEgo': 10.0}); // 36 km/h
       expect(state.displaySpeed, closeTo(36.0, 0.01));
     });
 
-    test('imperial: vEgo * 2.23694', () {
-      state.isMetric = false;
-      state.applyCarState({'vEgo': 10.0}); // ~22.4 mph
-      expect(state.displaySpeed, closeTo(22.3694, 0.01));
-    });
-
     test('uses vEgoCluster when seen', () {
-      state.isMetric = true;
       state.applyCarState({'vEgo': 10.0, 'vEgoCluster': 11.0});
       // vEgoCluster=11 seen → display = 11 * 3.6 = 39.6
       expect(state.displaySpeed, closeTo(39.6, 0.01));
     });
 
     test('uses vEgo when vEgoCluster not yet seen', () {
-      state.isMetric = true;
       state.applyCarState({'vEgo': 10.0, 'vEgoCluster': 0.0});
       // vEgoCluster=0 → not seen → use vEgo = 10 * 3.6 = 36
       expect(state.displaySpeed, closeTo(36.0, 0.01));
@@ -365,16 +377,9 @@ void main() {
       expect(state.isCruiseSet, false);
     });
 
-    test('setSpeed metric: raw value', () {
-      state.isMetric = true;
+    test('setSpeed km/h: raw value', () {
       state.applyCarState({'vCruiseCluster': 100.0});
       expect(state.setSpeed, closeTo(100.0, 0.01));
-    });
-
-    test('setSpeed imperial: converted', () {
-      state.isMetric = false;
-      state.applyCarState({'vCruiseCluster': 100.0});
-      expect(state.setSpeed, closeTo(100.0 * kmToMile, 0.01));
     });
 
     test('vCruiseDEPRECATED used as fallback', () {

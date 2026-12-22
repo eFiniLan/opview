@@ -4,142 +4,81 @@
 
 # opview
 
-[English](README.md) | **繁體中文**
+**繁體中文** | [English](README.md)
 
-複製 [openpilot](https://github.com/commaai/openpilot) 原廠行車介面，以 Flutter 建構，支援 iOS 與 Android。
-不需要 3D 函式庫，所有投影皆為純 Dart 3x3 矩陣運算。
+在手機上即時顯示 [openpilot](https://github.com/commaai/openpilot) 的行車畫面：道路影像、預測路徑、車道線、前車與警示，並加上儀表介面、行車提醒和語音助理。支援 Android，介面有繁體中文與英文。
 
-<p align="center">
-  <a href="https://youtube.com/shorts/r0O_RzXd_0k">
-    <img src="https://img.youtube.com/vi/r0O_RzXd_0k/maxresdefault.jpg" width="600" alt="opview 示範">
-  </a>
-</p>
+> 畫面與提醒僅供參考，駕駛責任仍在駕駛人。opview 不是 comma.ai 官方產品。
 
-## 使用方式
+## 功能
 
-1. 將手機連接到與 comma 裝置**相同的 WiFi 網路**
-2. 安裝並開啟 opview
-3. 當裝置進入行車狀態後，即可看到即時道路畫面與完整的 openpilot HUD 覆蓋
+- **行車畫面**：儀表介面、openpilot 原版介面、儀表介面＋資訊框，直向與橫向都能用。
+- **橫向 HUD**：吉米、樣式1、樣式2、樣式3。
+- **3D 道路畫面**：用手機辨識周圍車輛，畫成三線道 3D 模型（Android）。
+- **行車提醒**：前車起步、綠燈起步、停等計時、近距離警示、巡航解除提示。提醒聲可選 Google 語音或提示音。
+- **AI 語音助理**：語音截圖、錄影，查車速、天氣、所在道路，或打開 Google 地圖找附近地點。其他問題由 Gemini 回答，需自備免費金鑰。
+- **離開 APP 時**：背景保留連線與提醒聲，也可顯示懸浮窗，看前車距離與停等狀態。
+- **尋找愛車**：打 P 檔時自動記錄位置，用 Google 地圖標出。
+- **車型選擇**：在主畫面讀取、設定 comma 的車型。
+- **介面配色**：八種配色，質感與簡約兩種樣式。
+- **App 更新**：直接在 App 內檢查並安裝新版。
 
-**需求：**
-- 已啟用 webrtcd 的 [openpilot](https://github.com/commaai/openpilot)（見下方說明），或 [dragonpilot](https://github.com/dragonpilot-community/dragonpilot) 0.10.3+
-- 手機與 comma 裝置在同一個區域網路
-- comma 裝置的 `webrtcd` 服務需可透過 port 5001 存取（原廠 openpilot 預設值）
+## 語言
 
-**在原廠 openpilot 啟用 webrtcd：**
+預設跟隨手機系統語言：中文系統顯示繁體中文，其他語言顯示英文。
 
-在 `selfdrive/manager/process_config.py` 中找到 `webrtcd` 和 `stream_encoderd`，將條件從 `notcar` 改為 `or_(notcar, only_onroad)`：
-```python
-PythonProcess("webrtcd", "system.webrtc.webrtcd", or_(notcar, only_onroad)),
-NativeProcess("stream_encoderd", "system/loggerd", ["./encoderd", "--stream"], or_(notcar, only_onroad)),
-```
+要自己指定，點主畫面右上的地球按鈕，或到「顯示設定 → 語言、帳號與工具 → 介面語言」。切換後立即生效，語音與通知也會跟著換。
 
-**修復音訊裝置錯誤（ALSA「Device unavailable」）：**
+## 安裝
 
-如果連線時出現 `500` 錯誤，且錯誤訊息包含 `pa_linux_alsa.c` 和 `OSError: [Errno -9985] Device unavailable`，表示 webrtcd 無法開啟音訊輸入裝置。修復方式為在 `system/webrtc/webrtcd.py` 中將音訊串流初始化包裹在 try/except 中：
-```python
-# 約第 144 行，將：
-builder.add_audio_stream(AudioInputStreamTrack() if not debug_mode else AudioStreamTrack())
+1. 從 [Releases](https://github.com/eFiniLan/opview/releases) 下載 APK 並安裝（Android 5.0 以上）。
+2. 手機和 comma 連到同一個 Wi-Fi，或讓 comma 連上手機熱點。
+3. 在 comma 開啟 opview：sunnypilot 系是 `OpviewEnabled`，dragonpilot 系是 `dp_dev_opview`。
+4. 打開 opview，找到 comma 後按「進入 opview」。車輛發動後就會出現畫面。
 
-# 改為：
-try:
-    builder.add_audio_stream(AudioInputStreamTrack() if not debug_mode else AudioStreamTrack())
-except OSError:
-    pass
-```
+找不到 comma 時，可以在主畫面手動輸入 IP。
 
-## 架構
+## comma 端需求
 
-```
-├── assets/
-│   └── logo.png                           # 來源圖示（產生所有 app icon）
-├── scripts/
-│   ├── build.sh                           # 建置腳本（Android/iOS）
-│   ├── release.sh                         # 版本升級、標籤、推送（CI 自動發布）
-│   └── generate_icons.py                  # 從 logo.png 產生圖示
-├── lib/
-│   ├── main.dart                          # 進入點、橫向鎖定、沉浸模式
-│   ├── app.dart                           # MaterialApp 外殼、生命週期（暫停/恢復）
-│   ├── common/
-│   │   └── transformations.dart           # DEVICE_CAMERAS、rotFromEuler、matmul3x3
-│   ├── selfdrive/ui/
-│   │   ├── ui_state.dart                  # UIState ChangeNotifier，資料驅動更新
-│   │   └── onroad/
-│   │       ├── augmented_road_view.dart   # 主畫面、圖層堆疊、邊框、校準
-│   │       ├── model_renderer.dart        # 路徑、車道線、道路邊緣、前車指示
-│   │       ├── hud_renderer.dart          # 速度顯示、MAX 巡航框、頂部漸層
-│   │       └── alert_renderer.dart        # 依嚴重程度著色的警示橫幅
-│   ├── system/webrtc/
-│   │   ├── webrtc_client.dart             # PeerConnection、H264 SDP 偏好
-│   │   └── webrtcd_api.dart               # POST /stream SDP 交換
-│   ├── services/
-│   │   ├── discovery.dart                 # 抽象裝置探索介面
-│   │   ├── transport.dart                 # 抽象傳輸介面
-│   │   ├── adapter.dart                   # 抽象遙測轉接介面
-│   │   ├── connection_manager.dart        # 探索 → 傳輸 → 轉接 → UIState
-│   │   ├── wake_lock_service.dart         # 螢幕常亮切換（platform channel）
-│   │   └── impl/
-│   │       ├── mdns_discovery.dart        # mDNS/NSD 自動探索（Bonjour）
-│   │       ├── webrtc_transport.dart      # WebRTC 影像 + 資料通道
-│   │       └── cereal_adapter.dart        # }{ 分割、NaN 清理、JSON 解碼
-│   └── data/
-│       └── models.dart                    # StreamRequest
-└── test/
-    ├── transformations_test.dart          # 矩陣運算、相機設定
-    ├── telemetry_parser_test.dart         # （空殼）
-    ├── ui_state_test.dart                 # 所有 apply 方法、衍生值
-    ├── sdp_test.dart                      # H264 SDP 重寫
-    └── models_test.dart                   # 資料模型序列化
-```
+comma 要能從區網連到 `webrtcd`（port 5001）。車型選擇另外使用 port 5088。
+
+要讓其他 openpilot 分支支援 opview，請看 **[移植說明](OPVIEW_PORTING_zh-TW.md)**，參考程式在 `docs/comma_reference/`。
 
 ## 建置
 
-需要 Flutter 3.x。
+需要 Flutter 3.38.x。
 
 ```bash
-# 快速建置
-scripts/build.sh           # Android（預設）
-scripts/build.sh ios       # iOS（需要 macOS + Xcode）
-
-# 或手動
+flutter pub get
+flutter analyze --no-fatal-infos
+flutter test --exclude-tags golden
 flutter build apk --release
-flutter build ios --release
 ```
 
-## 發布
+也可以在 GitHub 的 Actions → CI → Run workflow 建置，APK 在該次執行的 Artifacts。
+
+### 固定簽章
+
+要能直接覆蓋安裝舊版，請在 Settings → Secrets and variables → Actions 設定：
+
+| Secret | 內容 |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | keystore 檔案的 base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore 密碼 |
+| `ANDROID_KEY_ALIAS` | 金鑰別名 |
+| `ANDROID_KEY_PASSWORD` | 金鑰密碼，與 keystore 密碼相同時可省略 |
+
+沒有設定時，每次建置都用不同的臨時金鑰，安裝前要先移除舊版。
+
+### 發佈新版
 
 ```bash
-scripts/release.sh              # 升級修訂號（0.1.0 → 0.1.1）
-scripts/release.sh minor        # 升級次版號（0.1.0 → 0.2.0）
-scripts/release.sh major        # 升級主版號（0.1.0 → 1.0.0）
-scripts/release.sh 0.3.0        # 指定版本號
+scripts/release.sh          # 修訂版號 +1；也可用 minor、major 或指定版號
 ```
 
-此腳本會更新 `pubspec.yaml`、提交、建立標籤並推送。GitHub Actions CI 會自動建置 APK 並建立 GitHub Release。
+腳本會更新版號、建立標籤並推送，GitHub Actions 再建立 Release。有設定固定簽章時，已安裝的 App 會收到更新。
 
-## 平台說明
+## 授權
 
-- **Android 手機/平板** — 直接可用
-- **Android 車機** — 可用，`minSdk 21` 涵蓋大多數副廠主機
-- **iOS** — 尚未測試建置，Bonjour 權限已在 Info.plist 中預先設定
-- **Android Auto / Apple CarPlay** — 不支援。兩個平台皆限制 app 為導航、媒體、訊息或電動車充電類別，並強制使用範本式 UI，無法自訂繪製畫面
-
-## 分支
-
-| 分支 | 說明 |
-|------|------|
-| `main` | 穩定版本 |
-| `perf-optimizations` | 實驗性效能改進 |
-
-## 移植來源
-
-| 來源 | 內容 |
-|------|------|
-| `openpilot/selfdrive/ui/` | UIState、augmented_road_view、model_renderer、hud_renderer、alert_renderer |
-| `openpilot/common/transformations/` | 相機內參、rotFromEuler、view_frame_from_device_frame |
-| `openpilot/system/webrtc/webrtcd.py` | POST /stream API、資料通道格式 |
-| `dashy` | 影像縮放感知校準、H264 SDP 重寫、NaN 處理、}{ 分割、NSD 探索 |
-
-## 授權條款
-
-請參閱 [LICENSE](LICENSE)。
+- **opview**：Copyright (c) 2026, Rick Lan（[eFiniLan/opview](https://github.com/eFiniLan/opview)）。限**非商業用途**，修改與散布須保留版權聲明，全文見 [LICENSE](LICENSE)。
+- **第三方元件**：openpilot、flutter_webrtc、LiteRT、EfficientDet 等，見 [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) 與 `assets/licenses/`。

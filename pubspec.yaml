@@ -11,9 +11,22 @@ dependencies:
     sdk: flutter
   flutter_webrtc: ^1.3.0
   bonsoir: ^6.0.2
+  geolocator: ^13.0.4
+  geocoding: ^3.0.0
+  path_provider: ^2.1.5
+  url_launcher: ^6.3.1
+  crypto: ^3.0.6
+  flutter_secure_storage: ^9.2.4
   http: ^1.2.0
   connectivity_plus: ^7.0.0
   shared_preferences: ^2.3.0
+  logger: ^2.6.2  # 接收 flutter_webrtc 原生 log（lib/services/webrtc_native_log.dart）
+
+# opview patch：使用專案內修改過的 flutter_webrtc 1.3.0（停用 Android network monitor，
+# 讓手機當熱點時 WebRTC 能使用熱點介面）
+dependency_overrides:
+  flutter_webrtc:
+    path: third_party/flutter_webrtc
 
 dev_dependencies:
   flutter_test:
@@ -22,3 +35,28 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # 起步提醒的嗶嗶聲（beep.wav）；Google 語音用手機的文字轉語音，不需要音檔
+  assets:
+    - assets/sounds/
+    # 實驗模式圖示（openpilot selfdrive/assets/icons/experimental.png）
+    - assets/icons/
+    # 關於 → 開源授權：opview、openpilot（MIT）、Apache-2.0（EfficientDet-Lite0 模型、LiteRT）全文
+    - assets/licenses/
+    # 效能測試的離線測試（v2.0.11）：rlog 抽出的 30 秒畫面資料（不含 GPS）＋ 12 張合成的 1280×720 道路畫面
+    - assets/perf_test/
+    - assets/perf_test/frames/
+    # 主畫面夜間道路主視覺（2026-12-13，home_hero_image.dart）
+    - assets/home/
+  # 2026-12-13 主畫面 / 顯示設定 / 行車畫面共用字型：opview 標誌、英文、數字用 Outfit（SIL OFL 1.1，assets/licenses/Outfit_OFL.txt）
+  # 中文沒有的字自動用手機系統字型
+  fonts:
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit-400.ttf
+          weight: 400
+        - asset: assets/fonts/Outfit-500.ttf
+          weight: 500
+        - asset: assets/fonts/Outfit-600.ttf
+          weight: 600
+        - asset: assets/fonts/Outfit-700.ttf
+          weight: 700
